@@ -23,7 +23,7 @@ from third_eye.ui.theme import apply_theme, badge
 settings = get_settings()
 st.set_page_config(
     page_title=f"{settings.app_name} · Forensic Sketch & Recognition",
-    page_icon=str(settings.logo_path) if settings.logo_path.exists() else "👁️",
+    page_icon=str(settings.favicon_path) if settings.favicon_path.exists() else "👁️",
     layout="wide",
     initial_sidebar_state="expanded",
 )

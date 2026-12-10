@@ -56,6 +56,7 @@ class Settings:
     elements_dir: Path
     models_dir: Path
     logo_path: Path
+    favicon_path: Path
 
     # --- Recognition ---
     match_threshold: float
@@ -113,6 +114,7 @@ def get_settings() -> Settings:
         elements_dir=ROOT_DIR / "assets" / "elements",
         models_dir=ROOT_DIR / "assets" / "models",
         logo_path=ROOT_DIR / "assets" / "logo.jpg",
+        favicon_path=ROOT_DIR / "assets" / "favicon.png",
         match_threshold=_env_float("MATCH_THRESHOLD", 0.65),
         top_k=_env_int("MATCH_TOP_K", 5),
         otp_ttl_seconds=_env_int("OTP_TTL_SECONDS", 300),
