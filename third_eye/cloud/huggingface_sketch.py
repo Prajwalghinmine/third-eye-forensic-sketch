@@ -97,7 +97,10 @@ def generate_sketch(description: SuspectDescription, model: str | None = None,
         text = str(exc)
         if "401" in text or "403" in text:
             hint = "The Hugging Face token was rejected or lacks inference permission."
-        elif "404" in text:
+        elif "402" in text:
+            hint = ("Your Hugging Face account has no Inference Provider credits left. "
+                    "Add pre-paid credits or a PRO plan at huggingface.co/settings/billing, then try again.")
+        elif "410" in text or "404" in text:
             hint = f"Model '{model_id}' is not available on the Inference API. Try black-forest-labs/FLUX.1-schnell."
         elif "429" in text:
             hint = "Hugging Face rate limit reached. Wait a minute and try again."
