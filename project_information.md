@@ -236,3 +236,9 @@ a browser.
   for real departments.
 * Add sketch version history and case management (link sketches and
   searches to a case file).
+* Measured on the fictional demo data: a demo sketch ranked its true record
+  first (99.2%), but two wrong records also scored about 91%, because all demo
+  faces come from the same feature library. The 0.65 threshold is therefore
+  not a proven cut-off; fit it on a real labelled dataset.
+* Raise the scrypt cost (2^14 today; OWASP recommends at least 2^17) or move
+  to Argon2id.
