@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<!--
+  Third Eye - interactive sketch canvas (Streamlit custom component).
+
+  The browser is only responsible for *direct manipulation*: dragging,
+  scaling (aspect-locked) and rotating feature layers with the mouse/touch.
+  Every change is sent back to Python, which owns the state and renders the
+  final image. Implements the Streamlit component protocol directly, so no
+  build step or npm packages are needed.
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; font-family: system-ui, sans-serif;
+               user-select: none; -webkit-user-select: none; overflow: hidden; }
+  #wrap { padding: 4px 0; }
+  #stage { position: relative; background: #fff; border-radius: 10px; overflow: hidden; transform-origin: top left;
+           box-shadow: 0 0 0 1px #cbd5e1, 0 8px 24px rgba(15, 23, 42, .25);
+           background-image: linear-gradient(#f1f5f9 1px, transparent 1px),
+                             linear-gradient(90deg, #f1f5f9 1px, transparent 1px);
+           background-size: 24px 24px; touch-action: none; }
+  .layer { position: absolute; cursor: move; touch-action: none; }
+  .layer img { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .layer.selected { outline: 2px dashed #2563eb; outline-offset: 2px; }
+  .handle { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #2563eb;
+            border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); display: none; touch-action: none; }
+  .layer.selected .handle { display: block; }
+  .h-scale { right: -10px; bottom: -10px; cursor: nwse-resize; }
+  .h-rotate { left: 50%; top: -30px; margin-left: -7px; cursor: grab; background: #f59e0b; }
+  .h-rotate::after { content: ""; position: absolute; left: 5px; top: 14px; width: 2px; height: 16px; background: #f59e0b; }
+  #hint { color: #64748b; font-size: 12px; margin-top: 6px; }
+  #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+           color: #94a3b8; font-size: 15px; text-align: center; padding: 40px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><div id="empty">Pick features from the library on the left.<br/>They will appear here.</div></div>
+  <div id="hint">Drag to move &middot; blue handle: resize &middot; orange handle: rotate &middot; arrow keys nudge &middot; Delete removes</div>
+</div>
+<script>
+(function () {
+  "use strict";
+  const stage = document.getElementById("stage");
+  const empty = document.getElementById("empty");
+  let layers = [];          // [{id, src, x, y, w, h, rotation, opacity, z}]
+  let selected = null;
+  let width = 480, height = 600, scale = 1;
+  let lastArgsKey = "";
+
+  // ---------------------------------------------------------------- Streamlit protocol
+  function send(type, data) {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data), "*");
+  }
+  function setFrameHeight() {
+    send("streamlit:setFrameHeight", { height: Math.ceil(height * scale) + 40 });
+  }
+  function emit(action) {
+    send("streamlit:setComponentValue", {
+      dataType: "json",
+      value: {
+        event_id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        action: action,
+        selected: selected,
+        layers: layers.map(l => ({ id: l.id, x: round(l.x), y: round(l.y), w: round(l.w), h: round(l.h),
+                                   rotation: round(l.rotation) })),
+      },
+    });
+  }
+  const round = v => Math.round(v * 10) / 10;
+
+  window.addEventListener("message", function (event) {
+    if (!event.data || event.data.type !== "streamlit:render") return;
+    const args = event.data.args || {};
+    const key = JSON.stringify([args.layers, args.selected, args.width, args.height]);
+    width = args.width || 480;
+    height = args.height || 600;
+    if (key !== lastArgsKey) {
+      lastArgsKey = key;
+      layers = (args.layers || []).map(l => Object.assign({}, l));
+      selected = args.selected || null;
+      if (!layers.some(l => l.id === selected)) selected = null;
+      draw();
+    }
+    fit();
+  });
+
+  // ---------------------------------------------------------------- rendering
+  function fit() {
+    const available = Math.max(window.innerWidth - 4, 200);
+    scale = Math.min(1, available / width);
+    stage.style.width = width + "px";
+    stage.style.height = height + "px";
+    stage.style.transform = "scale(" + scale + ")";
+    document.getElementById("wrap").style.height = (height * scale + 34) + "px";
+    setFrameHeight();
+  }
+  window.addEventListener("resize", fit);
+
+  function place(el, l) {
+    el.style.left = l.x + "px";
+    el.style.top = l.y + "px";
+    el.style.width = l.w + "px";
+    el.style.height = l.h + "px";
+    el.style.transform = "rotate(" + l.rotation + "deg)";
+    el.style.opacity = l.opacity == null ? 1 : l.opacity;
+    el.style.zIndex = l.z;
+  }
+
+  function draw() {
+    stage.querySelectorAll(".layer").forEach(n => n.remove());
+    empty.style.display = layers.length ? "none" : "flex";
+    layers.forEach(l => {
+      const el = document.createElement("div");
+      el.className = "layer" + (l.id === selected ? " selected" : "");
+      el.dataset.id = l.id;
+      const img = document.createElement("img");
+      img.src = l.src;
+      img.draggable = false;
+      el.appendChild(img);
+      ["h-scale", "h-rotate"].forEach(cls => {
+        const h = document.createElement("div");
+        h.className = "handle " + cls;
+        h.dataset.handle = cls;
+        el.appendChild(h);
+      });
+      place(el, l);
+      stage.appendChild(el);
+      alphaMap(l.src);  // pre-load hit-test data
+    });
+  }
+
+  function select(id) {
+    selected = id;
+    stage.querySelectorAll(".layer").forEach(n => n.classList.toggle("selected", n.dataset.id === id));
+  }
+
+  // ---------------------------------------------------------------- pixel-accurate hit testing
+  // Feature PNGs have large transparent margins (hair covers the whole face box),
+  // so a click selects the top-most layer whose pixel under the cursor is opaque.
+  const alphaCache = {};
+  function alphaMap(src) {
+    if (alphaCache[src]) return alphaCache[src];
+    const entry = { ready: false };
+    alphaCache[src] = entry;
+    const img = new Image();
+    img.onload = function () {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      entry.data = ctx.getImageData(0, 0, c.width, c.height).data;
+      entry.w = c.width; entry.h = c.height; entry.ready = true;
+    };
+    img.src = src;
+    return entry;
+  }
+
+  function localPoint(l, px, py) {
+    // undo the rotation around the layer centre
+    const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+    const a = -l.rotation * Math.PI / 180;
+    const dx = px - cx, dy = py - cy;
+    return { x: dx * Math.cos(a) - dy * Math.sin(a) + l.w / 2, y: dx * Math.sin(a) + dy * Math.cos(a) + l.h / 2 };
+  }
+  function insideBox(l, px, py) {
+    const p = localPoint(l, px, py);
+    return p.x >= 0 && p.y >= 0 && p.x < l.w && p.y < l.h;
+  }
+  function opaqueAt(l, px, py) {
+    const p = localPoint(l, px, py);
+    const m = alphaMap(l.src);
+    if (!m.ready) return true;
+    const ix = Math.floor(p.x / l.w * m.w), iy = Math.floor(p.y / l.h * m.h);
+    return m.data[(iy * m.w + ix) * 4 + 3] > 24;
+  }
+
+  // Small features (eyes, nose, lips, brows, ears) are mostly outline strokes, so
+  // any click inside their box selects them (smallest first). Large features
+  // (head, hair) are only selected where they are actually drawn.
+  function hitTest(e) {
+    const rect = stage.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / scale, py = (e.clientY - rect.top) / scale;
+    const smallLimit = 0.12 * width * height;
+    const inside = layers.filter(l => insideBox(l, px, py));
+    const small = inside.filter(l => l.w * l.h < smallLimit).sort((a, b) => a.w * a.h - b.w * b.h);
+    if (small.length) return small[0];
+    const large = inside.filter(l => l.w * l.h >= smallLimit).sort((a, b) => b.z - a.z);
+    return large.find(l => opaqueAt(l, px, py)) || large[0] || null;
+  }
+
+  // ---------------------------------------------------------------- interaction
+  let drag = null;
+  const point = e => ({ x: e.clientX / scale, y: e.clientY / scale });
+
+  stage.addEventListener("pointerdown", function (e) {
+    const handleEl = e.target.closest(".handle");
+    const layer = handleEl
+      ? layers.find(l => l.id === handleEl.parentElement.dataset.id)
+      : hitTest(e);
+    if (!layer) { if (selected) { select(null); emit("select"); } return; }
+    const el = stage.querySelector('.layer[data-id="' + layer.id + '"]');
+    const changedSelection = selected !== layer.id;
+    select(layer.id);
+    const p = point(e);
+    const handle = e.target.dataset.handle || "move";
+    const rect = stage.getBoundingClientRect();
+    const center = { x: layer.x + layer.w / 2, y: layer.y + layer.h / 2 };
+    drag = { layer, el, handle, start: p, orig: Object.assign({}, layer), center, changedSelection, moved: false,
+             originPx: { x: rect.left / scale, y: rect.top / scale } };
+    stage.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    const p = point(e);
+    const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+    const l = drag.layer, o = drag.orig;
+    if (Math.abs(dx) + Math.abs(dy) > 1) drag.moved = true;
+    if (drag.handle === "move") {
+      l.x = o.x + dx;
+      l.y = o.y + dy;
+    } else if (drag.handle === "h-scale") {
+      // aspect-locked scaling around the centre, driven by distance from the centre
+      const c = { x: drag.center.x + drag.originPx.x, y: drag.center.y + drag.originPx.y };
+      const d0 = Math.hypot(drag.start.x - c.x, drag.start.y - c.y) || 1;
+      const d1 = Math.hypot(p.x - c.x, p.y - c.y);
+      const k = Math.max(0.1, d1 / d0);
+      l.w = Math.max(12, o.w * k);
+      l.h = l.w * (o.h / o.w);
+      l.x = drag.center.x - l.w / 2;
+      l.y = drag.center.y - l.h / 2;
+    } else if (drag.handle === "h-rotate") {
+      const c = { x: drag.center.x + drag.originPx.x, y: drag.center.y + drag.originPx.y };
+      let angle = Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI + 90;
+      if (angle > 180) angle -= 360;
+      if (e.shiftKey) angle = Math.round(angle / 15) * 15;
+      l.rotation = angle;
+    }
+    place(drag.el, l);
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (d.moved) emit("update");
+    else if (d.changedSelection) emit("select");
+  }
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
+
+  let nudgeTimer = null;
+  window.addEventListener("keydown", function (e) {
+    if (!selected) return;
+    const l = layers.find(x => x.id === selected);
+    if (!l) return;
+    if (e.key === "Delete" || e.key === "Backspace") {
+      layers = layers.filter(x => x.id !== selected);
+      emit("delete");
+      e.preventDefault();
+      return;
+    }
+    const step = e.shiftKey ? 10 : 1;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[e.key]) {
+      l.x += moves[e.key][0];
+      l.y += moves[e.key][1];
+      const el = stage.querySelector('.layer[data-id="' + l.id + '"]');
+      if (el) place(el, l);
+      clearTimeout(nudgeTimer);
+      nudgeTimer = setTimeout(() => emit("update"), 400);
+      e.preventDefault();
+    }
+  });
+
+  send("streamlit:componentReady", { apiVersion: 1 });
+  fit();
+})();
+</script>
+</body>
+</html>
