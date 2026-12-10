@@ -1,0 +1,14 @@
+# Third Eye v3 - pinned, tested with Python 3.11+ on Windows
+streamlit==1.68.0
+opencv-python-headless==4.14.0.94   # keep < 5: OpenCV 5 removed HOGDescriptor
+numpy==2.4.6
+pillow==13.0.0
+pandas==3.1.2
+boto3==1.44.22
+botocore==1.44.22
+huggingface_hub==2.6.0
+python-dotenv==1.2.4
+fpdf2==2.9.0
+
+# development
+pytest==9.2.0

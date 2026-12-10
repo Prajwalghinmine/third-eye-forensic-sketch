@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data (database, record photos, sketches, logs) - contains personal data
+data/
+!data/.gitkeep
+
+# Local backup of the pre-rewrite code (contains old credentials - never commit)
+.legacy_backup/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Large academic documents kept only locally
+mini project final year*/

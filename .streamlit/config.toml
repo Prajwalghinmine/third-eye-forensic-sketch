@@ -1,0 +1,19 @@
+[theme]
+base = "dark"
+primaryColor = "#3B82F6"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#131C2E"
+textColor = "#E2E8F0"
+borderColor = "#24324A"
+font = "sans-serif"
+
+[server]
+maxUploadSize = 10          # MB - photos and sketches only
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"   # never leak stack traces to users; see data/logs/third_eye.log
