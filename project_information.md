@@ -101,6 +101,7 @@ a browser.
 | `cloud/aws_rekognition.py` | S3 upload, IndexFaces, SearchFacesByImage, DeleteFaces | "Clients are injectable, so tests use botocore Stubber" |
 | `cloud/huggingface_sketch.py` | Description → prompt → FLUX image → pencil sketch | "Prompt engineering + clear error messages for 401/429/503" |
 | `scripts/bulk_import.py` | Imports a folder of photos as records | |
+| `scripts/seed_demo.py` | Adds (or removes) fictional demo records, sketches, officers and activity | "Synthetic, clearly labelled demo data; no real faces" |
 | `scripts/evaluate.py` | Rank-1 / rank-5 accuracy on a photo+sketch dataset | "How I measure, instead of guessing, accuracy" |
 | `tests/` | 34 tests: auth, sessions, composer, recognition, cloud (mocked), report | |
 

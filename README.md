@@ -192,6 +192,19 @@ copy .env.example .env        # then edit .env (all integrations are optional)
    ```
 4. Build a sketch in **Sketch Studio**, then **Identify this sketch**.
 
+### Demo data (optional)
+To show the app as if it had been in use, load a set of **fictional** demo data:
+* 12 criminal records, whose "photos" are composite faces built from the feature library (no real person);
+* 7 eyewitness sketches;
+* 3 officer accounts on the reserved `@thirdeye.demo` domain;
+* about six weeks of logins and searches.
+
+Every demo record says *Fictional demo profile*, and one command removes it all again, including from AWS:
+```powershell
+.venv\Scripts\python scripts\seed_demo.py            # add demo data
+.venv\Scripts\python scripts\seed_demo.py --remove   # remove it
+```
+
 ### Enabling the integrations (`.env`)
 | Feature | Variables |
 |---|---|
@@ -231,7 +244,7 @@ third_eye/
   cloud/                   aws_rekognition.py, huggingface_sketch.py
   ui/                      session/auth state, theme, shared widgets, sketch_canvas component (HTML/JS)
 assets/elements/           facial feature PNGs     assets/models/  YuNet + SFace ONNX models
-scripts/                   bulk_import.py, evaluate.py
+scripts/                   bulk_import.py, evaluate.py, seed_demo.py (fictional demo data)
 tests/                     pytest suite
 data/                      runtime data (DB, photos, sketches, logs), git-ignored
 ```
